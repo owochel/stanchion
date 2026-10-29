@@ -70,9 +70,21 @@ There is one slot per body. When all four are occupied, new visitors must wait f
 
 The three occupied stanchion roles form a chain of burgundy velvet ropes. Ropes appear when at least two stanchions are present and follow them as they move.
 
-The human and stanchion bases have circular colliders. Ropes act as solid barriers, and players and ropes push one another on contact. The room's four corner posts also block movement; the floor bounds keep players inside. Ropes stretch with the distance between stanchions and do not impose a maximum length.
+The human and stanchion bases have circular colliders. Ropes act as solid barriers, and players and ropes push one another on contact. The room's four corner posts also block movement; the floor bounds keep players inside. Each rope has a maximum span of **6 metres between stanchion centres**. At full stretch it becomes taut and holds the connected stanchions together, so they must move together to travel farther. The two spans are constrained independently.
 
 The server computes movement and collisions for everyone at 30 updates per second, with smaller collision steps to prevent tunneling. Browsers smooth the received positions.
+
+## Suitcases
+
+Eight wheeled suitcases start in the corners, two per corner. Walk into one as the human or any stanchion to push it. Suitcases collide with players, velvet ropes, one another, the desk, staff, and room posts. Moving the stanchions sweeps their ropes into the luggage and pushes it. The human can approach a suitcase and press **E** (or tap **Grab suitcase**) to take its handle. Move to drag it; press **E** again to release. Leaving or disconnecting releases the handle. Positions are shared by the server and reset when it restarts.
+
+## NPC visitors
+
+Click **+ Spawn visitor** to add a shared NPC at the entrance. Visitors walk to the reception desk, queue in arrival order, check in for three seconds, then walk out and disappear. Extra visitors wait in a line near reception. Labels show each visitor’s current task. Visitors navigate around players, ropes, luggage, and furniture and have solid colliders. A completely blocked route makes them wait until a path opens. Up to eight can be active at once; they do not take player slots.
+
+## Reception
+
+A timber reception counter sits at the back of the room with two non-player staff members, Alex and Sam. They idle behind their workstations, look toward nearby players, and wave in greeting. They do not occupy any of the four player slots. The desk and staff block player movement; the staff stay at their posts.
 
 ## Stop, restart, and update
 
