@@ -71,9 +71,9 @@ constexpr bool INVERT_DIRECTION[MOTOR_COUNT] = {false, false, false};
 // --------- EDIT THESE GEOMETRY VALUES ------------------------
 // Distance between ANY TWO wheel centers, NOT center-to-wheel.
 // Assumes centers form an equilateral triangle (120 degrees).
-constexpr float WHEEL_CENTER_DISTANCE_MM = 173.205f;  // CHANGE LATER
+constexpr float WHEEL_CENTER_DISTANCE_MM = 260.0f; // Measured wheel-center triangle side
 // Effective wheel radii (mm) measured at floor contact.
-constexpr float WHEEL_RADIUS_MM[MOTOR_COUNT] = {30.0f, 30.0f, 30.0f};
+constexpr float WHEEL_RADIUS_MM[MOTOR_COUNT] = {29.0f, 29.0f, 29.0f}; // 58 mm diameter
 // Motor revolutions per wheel revolution (1 for direct drive).
 constexpr float GEAR_RATIO[MOTOR_COUNT] = {1.0f, 1.0f, 1.0f};
 // Optional small empirical corrections; leave at 1 for first test.
@@ -82,9 +82,9 @@ constexpr float SPEED_GAIN[MOTOR_COUNT] = {1.0f, 1.0f, 1.0f};
 // --------- MOTOR / DRIVER ------------------------------------
 constexpr uint32_t FULL_STEPS_PER_REV = 200; // 1.8-degree NEMA17
 constexpr uint32_t MICROSTEPS = 8;           // MUST match TMC2209 settings
-constexpr float MAX_MOTOR_RPM = 30.0f;       // conservative for USB tests
+constexpr float MAX_MOTOR_RPM = 120.0f;       // wheel-speed limit; motion ramps up
 constexpr float START_RPM = 2.0f;           // starting ramp speed
-constexpr float ACCEL_REV_PER_SEC2 = 0.35f; // acceleration in motor rev/s^2
+constexpr float ACCEL_REV_PER_SEC2 = 0.70f; // acceleration in motor rev/s^2
 constexpr uint32_t STEP_HIGH_US = 5;
 constexpr uint32_t DIR_SETTLE_US = 15;
 constexpr uint32_t DRIVER_ENABLE_SETTLE_US = 2000;
@@ -121,9 +121,9 @@ constexpr uint32_t WATCHDOG_MS = 1500;
 // --------- [新增] 网页摇杆 -> 车体速度 的换算 ----------------
 // 摇杆满推 × speedScale=1.0 时对应的最大速度。
 // 超过电机上限时 setBodyVelocity() 会自动等比例缩放，不会丢方向。
-// 参考：30 RPM、轮半径 30 mm -> 轮缘最高约 94 mm/s。
-constexpr float WEB_MAX_SPEED_MM_S = 90.0f;   // 平移最大 mm/s
-constexpr float WEB_MAX_OMEGA_RAD_S = 0.8f;   // 旋转最大 rad/s
+// 参考：120 RPM、轮半径 29 mm -> 轮缘最高约 364 mm/s。
+constexpr float WEB_MAX_SPEED_MM_S = 360.0f;   // 平移最大 mm/s
+constexpr float WEB_MAX_OMEGA_RAD_S = 3.2f;   // 旋转最大 rad/s
 
 Motor m[MOTOR_COUNT];
 
@@ -972,7 +972,7 @@ void setup() {
 }
 
 void loop() {
-  // STEP 脉冲靠 loop 频繁轮询产生（30 RPM × 1600 微步 = 每 1.25 ms 一个脉冲），
+  // STEP 脉冲靠 loop 频繁轮询产生（120 RPM × 1600 微步 = 每 0.3125 ms 一个脉冲），
   // 所以不能有 delay()；通信处理前后各服务一次电机。
   motorInterfaceLoop();
   communicationLoop();

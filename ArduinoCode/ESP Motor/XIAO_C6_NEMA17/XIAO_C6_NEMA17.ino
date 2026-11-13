@@ -5,8 +5,8 @@
 // Select the matching XIAO board in Arduino IDE; D labels map per board.
 // Read WIRING.txt before connecting power. No external libraries required.
 constexpr uint8_t MOTOR_COUNT = 3;
-constexpr uint8_t STEP_PINS[MOTOR_COUNT] = {D0, D3, D8};
-constexpr uint8_t DIR_PINS[MOTOR_COUNT] = {D1, D4, D9};
+constexpr uint8_t STEP_PINS[MOTOR_COUNT] = {D1, D3, D8};
+constexpr uint8_t DIR_PINS[MOTOR_COUNT] = {D0, D4, D9};
 constexpr uint8_t ENABLE_PIN = D2; // Shared EN; LOW enables all three drivers
 // Flip a value if a motor's physical forward direction needs reversing.
 constexpr bool INVERT_DIRECTION[MOTOR_COUNT] = {false, false, false};

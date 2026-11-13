@@ -3,8 +3,8 @@ XIAO ESP32-S3 + three HW-216 drivers + three bipolar NEMA17 motors
 This wiring assumes a DRV8825-style HW-216. Check the chip and printed
 pin labels before powering it; board orientation is not a reliable pin guide.
 
-XIAO D0 (S3 GPIO1) -> Motor 1 driver STEP
-XIAO D1 (S3 GPIO2) -> Motor 1 driver DIR
+XIAO D1 (S3 GPIO2) -> Motor 1 driver STEP
+XIAO D0 (S3 GPIO1) -> Motor 1 driver DIR
 XIAO D3 (S3 GPIO4) -> Motor 2 driver STEP
 XIAO D4 (S3 GPIO5) -> Motor 2 driver DIR
 XIAO D8 (S3 GPIO7) -> Motor 3 driver STEP
