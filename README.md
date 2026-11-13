@@ -2,7 +2,7 @@
 
 A shared 3D room for **four players: three stanchions and one human**. Move around together, connect the stanchions with velvet ropes, and push against other players and barriers.
 
-This is a free-roam local-network prototype. There are no scores, accounts, or saved sessions.
+This is a free-roam local-network prototype. There are no scores, accounts, or saved sessions!
 
 ## Host a room
 
