@@ -81,7 +81,7 @@ constexpr bool REVERSE_WEB_ROTATION = true; // calibrated for reported reversal
 
 // --------- GEOMETRY AND MOTOR LIMITS -------------------------
 // The three wheel centers form an equilateral triangle.
-constexpr float WHEEL_CENTER_DISTANCE_MM = 260.0f;
+constexpr float WHEEL_CENTER_DISTANCE_MM = 253.66f;
 constexpr float WHEEL_RADIUS_MM[MOTOR_COUNT] = {29.0f, 29.0f, 29.0f};
 constexpr float GEAR_RATIO[MOTOR_COUNT] = {1.0f, 1.0f, 1.0f};
 constexpr float SPEED_GAIN[MOTOR_COUNT] = {1.0f, 1.0f, 1.0f};
@@ -90,7 +90,7 @@ constexpr uint32_t FULL_STEPS_PER_REV = 200;
 constexpr uint32_t MICROSTEPS = 8; // Must match driver settings
 constexpr float MAX_MOTOR_RPM = 180.0f;
 constexpr float START_RPM = 2.0f;
-constexpr float ACCEL_REV_PER_SEC2 = 0.35f; // Diagnostic: gentler acceleration
+constexpr float ACCEL_REV_PER_SEC2 = 1.0f; // Diagnostic: gentler acceleration
 constexpr uint32_t DIR_SETTLE_US = 15;
 constexpr uint32_t DRIVER_ENABLE_SETTLE_US = 2000;
 constexpr float TARGET_DEADBAND_STEPS_S = 0.5f;
@@ -462,73 +462,78 @@ void motorInterfaceLoop() {
 
 const char PAGE_HTML[] PROGMEM = R"HTML(
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-  <title>Stanchion-0%%ROBOT_ID%% 控制台</title>
+  <title>Stanchion-0%%ROBOT_ID%% Console</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #0b1220; color: #e8f0ff; overscroll-behavior: none; }
-    main { width: min(94vw, 440px); padding: 20px; }
-    h1 { margin: 0 0 6px; font-size: 1.4rem; }
-    .subtitle { margin: 0 0 14px; color: #91a4bf; }
-    .panel { padding: 16px; border: 1px solid #2b3a52; border-radius: 18px; background: #141e30; }
-    .status { display: grid; grid-template-columns: 1fr auto; gap: 7px; margin-bottom: 14px; font-size: .92rem; }
-    .label { color: #91a4bf; }
-    .good { color: #42d69c; }
-    .bad { color: #ff7676; }
-    .warn { color: #f0b429; }
-    #pad { position: relative; width: 220px; height: 220px; margin: 14px auto; border-radius: 50%; background: #0f1727; border: 2px solid #2b3a52; touch-action: none; }
-    #pad::before, #pad::after { content: ''; position: absolute; background: #1c2940; }
-    #pad::before { left: 50%; top: 8px; bottom: 8px; width: 2px; transform: translateX(-50%); }
-    #pad::after { top: 50%; left: 8px; right: 8px; height: 2px; transform: translateY(-50%); }
-    #knob { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; border-radius: 50%; background: #273754; box-shadow: inset 0 -4px #172238; transform: translate(-50%, -50%); z-index: 1; transition: background .1s; }
-    #knob.active { background: #2563eb; }
-    .rotate { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 14px; }
-    button { border: 0; border-radius: 14px; color: #f6f9ff; font: inherit; font-weight: 750; touch-action: none; user-select: none; }
+    :root { color-scheme: light; font-family: system-ui, sans-serif; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+    html, body { height: 100%; overflow: hidden; }
+    body { margin: 0; position: fixed; inset: 0; display: grid; place-items: center; background: #faf9f5; color: #29261f; overscroll-behavior: none; }
+    main { width: min(92vw, 400px); height: 100vh; height: 100dvh; padding: 10px 0 12px; display: flex; flex-direction: column; }
+    h1 { margin: 0 0 2px; font-size: 1.05rem; font-weight: 600; font-family: ui-serif, Georgia, 'Times New Roman', serif; }
+    .subtitle { margin: 0 0 10px; color: #87816f; font-size: .75rem; line-height: 1.4; }
+    .panel { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+    .status { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; padding: 9px 0; margin-bottom: 2px; font-size: .75rem; border-top: 1px solid #e8e4d8; border-bottom: 1px solid #e8e4d8; }
+    .status strong { font-weight: 600; text-align: right; }
+    .label { color: #87816f; }
+    .good { color: #5d8a4e; }
+    .bad { color: #b3482f; }
+    .warn { color: #9c6b1e; }
+    #pad { position: relative; width: min(230px, 60vw, 32dvh); aspect-ratio: 1 / 1; height: auto; margin: auto; border-radius: 50%; background: #f4f2ec; border: 1px solid #e3dfd2; touch-action: none; flex: none; }
+    #pad::before, #pad::after { content: ''; position: absolute; background: #e3dfd2; }
+    #pad::before { left: 50%; top: 12px; bottom: 12px; width: 1px; transform: translateX(-50%); }
+    #pad::after { top: 50%; left: 12px; right: 12px; height: 1px; transform: translateY(-50%); }
+    #knob { position: absolute; left: 50%; top: 50%; width: 32%; height: 32%; border-radius: 50%; background: #e0dbcc; transform: translate(-50%, -50%); z-index: 1; transition: background .12s; }
+    #knob.active { background: #d97757; }
+    .rotate { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 12px; }
+    button { border: 1px solid transparent; border-radius: 12px; background: none; color: #29261f; font: inherit; font-weight: 500; touch-action: none; user-select: none; }
     button:disabled { opacity: .35; }
-    .rotate button { padding: 13px; font-size: 1.3rem; background: #273754; box-shadow: inset 0 -4px #172238; }
-    .rotate button:active, .rotate button.active { background: #2563eb; transform: translateY(2px); box-shadow: inset 0 -2px #153b91; }
+    .rotate button { padding: 7px; font-size: 1.35rem; line-height: 1.2; background: #f0eee6; border-color: #e3dfd2; }
+    .rotate button:active, .rotate button.active { background: #d97757; border-color: #d97757; color: #fff; }
     .speed { margin: 0 0 14px; }
-    .speed label { display: flex; justify-content: space-between; color: #91a4bf; font-size: .9rem; margin-bottom: 6px; }
-    .speed input { width: 100%; accent-color: #2563eb; }
+    .speed label { display: flex; justify-content: space-between; color: #87816f; font-size: .72rem; margin-bottom: 7px; }
+    .speed input { width: 100%; accent-color: #d97757; -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: #e3dfd2; }
+    .speed input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: #d97757; border: 0; }
+    .speed input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: #d97757; border: 0; }
     .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .enable { padding: 15px; background: #13795b; }
-    .enable.enabled { background: #b7791f; }
-    .stop { padding: 15px; background: #bd3030; }
-    .viewer-lock { display: none; margin: 0 0 14px; padding: 12px; border-radius: 12px; background: #3a2b14; color: #f0b429; font-size: .9rem; text-align: center; }
+    .enable { padding: 12px; background: #f0eee6; border-color: #cdd6c4; color: #4d7a3f; font-weight: 600; }
+    .enable.enabled { border-color: #e3d2a4; color: #9c6b1e; }
+    .stop { padding: 12px; background: #b3382c; border-color: #b3382c; color: #fff; font-weight: 600; }
+    .viewer-lock { display: none; margin: 0 0 10px; padding: 5px 0; color: #9c6b1e; font-size: .75rem; text-align: center; }
     body.viewer .viewer-lock { display: block; }
-    body.viewer #pad { opacity: .35; }
-    .note { margin-top: 14px; color: #71839e; font-size: .82rem; line-height: 1.45; }
+    body.viewer #pad { opacity: .45; }
+    .note { margin-top: 12px; color: #a19a87; font-size: .68rem; line-height: 1.5; text-align: center; }
+    @media (max-height: 560px) { .subtitle, .note { display: none; } }
   </style>
 </head>
 <body>
 <main>
-  <h1>Stanchion-0%%ROBOT_ID%% 控制台</h1>
-  <p class="subtitle">确认手机连接的 Wi-Fi 是 Stanchion-0%%ROBOT_ID%%，不要连到其他机器人。</p>
+  <h1>Stanchion-0%%ROBOT_ID%% Console</h1>
+  <p class="subtitle">Connect to Wi-Fi "Stanchion-0%%ROBOT_ID%%" only.</p>
   <section class="panel">
     <div class="status">
-      <span class="label">WebSocket</span><strong id="connection" class="bad">连接中</strong>
-      <span class="label">身份</span><strong id="role">--</strong>
-      <span class="label">机器人状态</span><strong id="robotState">--</strong>
+      <span class="label">WebSocket</span><strong id="connection" class="bad">Connecting</strong>
+      <span class="label">Role</span><strong id="role">--</strong>
+      <span class="label">Robot state</span><strong id="robotState">--</strong>
       <span class="label">Last message</span><strong id="lastMessage">--</strong>
-      <span class="label">最新指令</span><strong id="command">STOP</strong>
-      <span class="label">ESP32确认</span><strong id="ack">--</strong>
+      <span class="label">Last command</span><strong id="command">STOP</strong>
+      <span class="label">ESP32 ack</span><strong id="ack">--</strong>
     </div>
 
-    <div class="viewer-lock">另一台设备控制中，本页面为观看模式</div>
+    <div class="viewer-lock">Another device is in control. This page is view-only.</div>
 
     <div id="pad"><div id="knob"></div></div>
 
     <div class="rotate">
-      <button id="rotateLeft" aria-label="逆时针旋转">&#x21BA; 逆时针</button>
-      <button id="rotateRight" aria-label="顺时针旋转">&#x21BB; 顺时针</button>
+      <button id="rotateLeft" aria-label="Rotate counterclockwise">&#x21BA;</button>
+      <button id="rotateRight" aria-label="Rotate clockwise">&#x21BB;</button>
     </div>
 
     <div class="speed">
-      <label>速度上限 speedScale <span id="speedValue">0.30（%%INITIAL_SPEED%% mm/s）</span></label>
+      <label>Speed limit (speedScale) <span id="speedValue">0.30 (%%INITIAL_SPEED%% mm/s)</span></label>
       <input id="speed" type="range" min="0.1" max="1" step="0.05" value="0.3">
     </div>
 
@@ -536,7 +541,7 @@ const char PAGE_HTML[] PROGMEM = R"HTML(
       <button id="enable" class="enable">Enable Control</button>
       <button id="stop" class="stop">EMERGENCY STOP</button>
     </div>
-    <div class="note">安全保障在 ESP32 侧：失联超过 400 ms 自动停止。网页关闭、锁屏、切后台都会先主动发送 Stop。</div>
+    <div class="note">Auto-stop after 400 ms without commands. Leaving this page sends Stop.</div>
   </section>
 </main>
 
@@ -575,7 +580,7 @@ const char PAGE_HTML[] PROGMEM = R"HTML(
   function setRole(controller) {
     isController = controller;
     document.body.classList.toggle('viewer', !controller);
-    roleEl.textContent = controller ? '控制者' : '观看者';
+    roleEl.textContent = controller ? 'Controller' : 'Viewer';
     roleEl.className = controller ? 'good' : 'warn';
     enableButton.disabled = !controller;
     stopButton.disabled = !controller;
@@ -697,7 +702,7 @@ const char PAGE_HTML[] PROGMEM = R"HTML(
 
   speedSlider.addEventListener('input', () => {
     speedScale = Number(speedSlider.value);
-    speedValueEl.textContent = `${speedScale.toFixed(2)}（${(speedScale * WEB_MAX_SPEED_MM_S).toFixed(0)} mm/s）`;
+    speedValueEl.textContent = `${speedScale.toFixed(2)} (${(speedScale * WEB_MAX_SPEED_MM_S).toFixed(0)} mm/s)`;
   });
 
   // 摇杆：在圆盘内拖动，数值限制在圆内，带死区。
