@@ -583,6 +583,9 @@ int controllerClient = -1;
 uint32_t lastSequence = 0;
 uint32_t lastValidCommandAt = 0;
 uint32_t lastStateBroadcastAt = 0;
+// 地图页连上后发 hello 自报身份，被标记为 observer：
+// 永远不占控制位，手机控制页随时可以连上拿到 Controller。
+bool observerClient[WEBSOCKETS_SERVER_CLIENT_MAX] = {false};
 
 // ---------- 跟随同步运行数据 ----------
 // 接收回调跑在 Wi-Fi 任务里，主循环在另一个任务，用自旋锁保护拷贝。
@@ -628,13 +631,15 @@ const char* followModeName() {
 
 void broadcastState(const char* reason) {
   char message[192];
+  // ctl = 当前是否有控制页占着控制位（地图页据此启用/禁用直行按钮）。
   snprintf(
       message,
       sizeof(message),
-      "{\"type\":\"state\",\"state\":\"%s\",\"reason\":\"%s\",\"follow\":\"%s\"}",
+      "{\"type\":\"state\",\"state\":\"%s\",\"reason\":\"%s\",\"follow\":\"%s\",\"ctl\":%s}",
       stateName(state),
       reason,
-      followModeName());
+      followModeName(),
+      controllerClient >= 0 ? "true" : "false");
   webSocket.broadcastTXT(message);
 }
 
@@ -714,8 +719,10 @@ void sendRole(uint8_t client, bool isController) {
 }
 
 // 控制者断开后，把控制权交给编号最小的在线设备（需重新 Enable）。
+// 地图页（observer）永远跳过，不参与控制权分配。
 void assignNextController() {
   for (uint8_t i = 0; i < WEBSOCKETS_SERVER_CLIENT_MAX; i++) {
+    if (observerClient[i]) continue;
     if (webSocket.clientIsConnected(i)) {
       controllerClient = i;
       lastSequence = 0;
@@ -814,6 +821,7 @@ void handleDrive(uint8_t client, JsonDocument& document, uint32_t sequence) {
 void handleWebSocketEvent(uint8_t client, WStype_t type, uint8_t* payload, size_t length) {
   if (type == WStype_CONNECTED) {
     Serial.printf("WebSocket client %u connected\n", client);
+    observerClient[client] = false;  // 新连接默认不是地图页，等 hello 自报
     if (controllerClient < 0) {
       controllerClient = client;
       lastSequence = 0;
@@ -829,6 +837,7 @@ void handleWebSocketEvent(uint8_t client, WStype_t type, uint8_t* payload, size_
 
   if (type == WStype_DISCONNECTED) {
     Serial.printf("WebSocket client %u disconnected\n", client);
+    observerClient[client] = false;
     if (controllerClient == client) {
       stopRobot("Controller disconnected");
       assignNextController();
@@ -837,13 +846,6 @@ void handleWebSocketEvent(uint8_t client, WStype_t type, uint8_t* payload, size_
   }
 
   if (type != WStype_TEXT) {
-    return;
-  }
-
-  // 单控制者：其他设备的消息一律拒绝。
-  if (controllerClient != client) {
-    Serial.printf("Rejected message from non-controller client %u\n", client);
-    sendRole(client, false);
     return;
   }
 
@@ -857,17 +859,38 @@ void handleWebSocketEvent(uint8_t client, WStype_t type, uint8_t* payload, size_
   const char* messageType = document["type"] | "";
   const uint32_t sequence = document["sequence"] | 0;
 
-  // 拒绝重复或过期的 sequence（乱序/迟到的旧指令）。
-  if (sequence <= lastSequence) {
-    Serial.printf("Rejected stale sequence: %lu\n", static_cast<unsigned long>(sequence));
+  // 地图页自报身份：标记为 observer，永远不占控制位。
+  // （连接瞬间可能已被自动分配成控制者——此时让出并转交给其他控制页。）
+  if (strcmp(messageType, "hello") == 0) {
+    const char* who = document["client"] | "";
+    if (strcmp(who, "map") == 0 && !observerClient[client]) {
+      observerClient[client] = true;
+      if (controllerClient == client) {
+        controllerClient = -1;
+        assignNextController();  // 没有其他控制页就空置，等下一个连上
+      }
+      webSocket.sendTXT(client, "{\"type\":\"role\",\"role\":\"observer\"}");
+      broadcastState("Map connected");
+      Serial.printf("Client %u is a map observer\n", client);
+    }
     return;
   }
-  lastSequence = sequence;
 
   // 地图页的定向直行按钮。target == 本机 -> 本机执行；
   // 队长收到 target 2/3 -> 转成定向 ESP-NOW 包，只有那台从机执行。
+  // 门控：有控制页占着控制位时拒绝（防两路指令打架）；控制位空闲时
+  // 接受地图页的直行。不做 sequence 去重——WebSocket 走 TCP，单连接
+  // 内消息不会乱序，而跨客户端的序号本来就不可比。
   // 注意：本机直行不广播镜像包——直行校验一次只动一台车。
   if (strcmp(messageType, "straight") == 0) {
+    if (controllerClient >= 0 && controllerClient != client) {
+      static uint32_t lastStraightRejectMs = 0;
+      if ((uint32_t)(millis() - lastStraightRejectMs) >= 1000) {
+        lastStraightRejectMs = millis();
+        Serial.println("Straight rejected: a controller page is connected");
+      }
+      return;
+    }
     const uint8_t target = document["target"] | 0;
     const bool stopFlag = document["stop"] | false;
     const float y = document["y"] | 0.0f;
@@ -894,6 +917,20 @@ void handleWebSocketEvent(uint8_t client, WStype_t type, uint8_t* payload, size_
     }
     return;
   }
+
+  // 其余消息（follow / drive / stop）维持单控制者规则：非控制者一律拒绝。
+  if (controllerClient != client) {
+    Serial.printf("Rejected message from non-controller client %u\n", client);
+    sendRole(client, false);
+    return;
+  }
+
+  // 拒绝重复或过期的 sequence（乱序/迟到的旧指令）。
+  if (sequence <= lastSequence) {
+    Serial.printf("Rejected stale sequence: %lu\n", static_cast<unsigned long>(sequence));
+    return;
+  }
+  lastSequence = sequence;
 
   // 从机专用：网页上的 Follow 开关。开启前先停车（安全基线），
   // 之后队长的"摇杆回中"指令会让从机自动重新 Enable。

@@ -398,7 +398,7 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
   <p class="subtitle">Odometry estimate &mdash; drifts over time. &middot; <a href="/">Console &rarr;</a></p>
   <div class="status">
     <span class="label">WebSocket</span><strong id="connection" class="bad">Connecting</strong>
-    <span class="label">Role</span><strong id="role">--</strong>
+    <span class="label">Control</span><strong id="role">--</strong>
     <span class="label">Robot state</span><strong id="robotState">--</strong>
     <span class="label">Sync</span><strong id="sync">--</strong>
   </div>
@@ -413,7 +413,7 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
     <button class="straightBtn r3" data-id="3">Hold R3 &uarr;</button>
   </div>
   <canvas id="map" width="360" height="360"></canvas>
-  <div class="note">Dock workflow: tape ONE parking spot on the floor. Place a robot in it (by hand is fine), press its Set button &mdash; that pins the dock as map origin, facing up. Then DRIVE it out (hand-pushing is invisible to odometry and breaks tracking). Repeat per robot: same dock, same facing. Hold Rn &uarr; drives only that robot straight forward at low speed (auto-enables, release = stop) &mdash; use it along a tape line to verify heading. Grid: 500 mm.</div>
+  <div class="note">Dock workflow: tape ONE parking spot on the floor. Place a robot in it (by hand is fine), press its Set button &mdash; that pins the dock as map origin, facing up. Then DRIVE it out (hand-pushing is invisible to odometry and breaks tracking). Repeat per robot: same dock, same facing. Hold Rn &uarr; drives only that robot straight forward at low speed (auto-enables, release = stop) &mdash; use it along a tape line to verify heading. Hold buttons are disabled while any console page is connected (this map page never takes the controller slot). Grid: 500 mm.</div>
 </main>
 
 <script>
@@ -424,7 +424,10 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
 
   let socket;
   let sequence = 0;
-  let isController = false;
+  // 本页是 observer（连上后发 hello 自报身份），永远不占控制位，
+  // 所以手机控制页随时能连上拿到 Controller。直行按钮只在
+  // "控制位空闲"（没有任何控制页连着）时可用，由 state 消息的 ctl 字段告知。
+  let controlFree = false;
   let holdingTarget = null;  // 正在按住哪台的直行按钮（null = 没有）
 
   const connectionEl = document.querySelector('#connection');
@@ -461,12 +464,13 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
     sendStraightStop(target);
   }
 
-  function setRole(controller) {
-    isController = controller;
-    roleEl.textContent = controller ? 'Controller' : 'Viewer';
-    roleEl.className = controller ? 'good' : 'warn';
-    document.querySelectorAll('.straightBtn').forEach(b => { b.disabled = !controller; });
-    if (!controller) stopStraight();
+  // 控制位状态显示 + 直行按钮可用性（随 500ms 状态广播实时更新）。
+  function updateControl(free) {
+    controlFree = free;
+    roleEl.textContent = free ? 'Free' : 'Console active';
+    roleEl.className = free ? 'good' : 'warn';
+    document.querySelectorAll('.straightBtn').forEach(b => { b.disabled = !free; });
+    if (!free) stopStraight();  // 控制页中途连入时立即停直行（另有400ms兜底）
   }
 
   function connect() {
@@ -474,11 +478,12 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
     socket.onopen = () => {
       connectionEl.textContent = 'Connected';
       connectionEl.className = 'good';
+      send({ type: 'hello', client: 'map' });  // 自报身份：不占控制位
     };
     socket.onclose = () => {
       holdingTarget = null;
       document.querySelectorAll('.straightBtn').forEach(b => b.classList.remove('active'));
-      setRole(false);
+      updateControl(false);
       roleEl.textContent = '--';
       connectionEl.textContent = 'Disconnected';
       connectionEl.className = 'bad';
@@ -487,10 +492,12 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
     socket.onerror = () => socket.close();
     socket.onmessage = event => {
       const message = JSON.parse(event.data);
-      if (message.type === 'role') setRole(message.role === 'controller');
+      // role 消息只在刚连上、hello 还没生效的瞬间出现，忽略即可；
+      // 按钮可用性完全由 state 消息的 ctl 字段决定。
       if (message.type === 'state') {
         robotStateEl.textContent = message.state;
         robotStateEl.className = message.state === 'MOVING' ? 'warn' : (message.state === 'ENABLED' ? 'good' : '');
+        if (message.ctl !== undefined) updateControl(!message.ctl);
         if (message.follow) {
           syncEl.textContent = message.follow === 'LEADER' ? 'Leader'
                              : (message.follow === 'ON' ? 'Following' : 'Follow OFF');
@@ -509,7 +516,7 @@ const char MAP_PAGE_HTML[] PROGMEM = R"HTML(
     const target = Number(button.dataset.id);
     button.addEventListener('pointerdown', event => {
       event.preventDefault();
-      if (!isController || holdingTarget !== null ||
+      if (!controlFree || holdingTarget !== null ||
           !socket || socket.readyState !== WebSocket.OPEN) return;
       holdingTarget = target;
       button.setPointerCapture(event.pointerId);
