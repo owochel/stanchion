@@ -4,6 +4,12 @@ A shared 3D room for **four players: three stanchions and one human**. Move arou
 
 This is a free-roam local-network prototype. There are no scores, accounts, or saved sessions!
 
+## Omniwheel controller PCB
+
+[Stanchion 2026 v1 board files and JLCPCB ordering guide](hardware/RevD/2026-v1/) · [Bare-board ZIP](hardware/RevD/2026-v1/Stanchion-2026-v1-JLCPCB.zip)
+
+This PCB uses D5 for motor 1 direction and D0 for voltage sensing. Check the firmware pin map before flashing.
+
 ## Host a room
 
 Only the host needs to install the project. Everyone else joins in a browser.
