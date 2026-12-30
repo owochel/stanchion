@@ -1,158 +1,133 @@
 # Stanchion
 
-A shared 3D room for **four players: three stanchions and one human**. Move around together, connect the stanchions with velvet ropes, and push against other players and barriers.
+Three queue posts, two velvet ropes and one human. What happens when the barriers start moving?
 
-This is a free-roam local-network prototype. There are no scores, accounts, or saved sessions!
+- **[Physical build](#robots)** — Drive three stanchions on omniwheels from a single controller. [Firmware](#firmware) · [Board files and CAD](#board-files-and-cad)
+- **[Browser room](#browser-room)** — Play a stanchion or the human with up to three friends. No robot hardware needed. [Host](#host-a-room) · [Join](#join-a-room) · [Controls](#controls)
 
-## Omniwheel controller PCB
+## Robots
 
-[Stanchion 2026 v1 board files and JLCPCB ordering guide](hardware/RevD/2026-v1/) · [Bare-board ZIP](hardware/RevD/2026-v1/Stanchion-2026-v1-JLCPCB.zip)
+Steer the leader from its browser controls. It sends motion commands to the other two posts over ESP-NOW.
 
-This PCB uses D5 for motor 1 direction and D0 for voltage sensing. Check the firmware pin map before flashing.
+| Mode | What the three robots do |
+| --- | --- |
+| Mirror | All three respond to the same command together. |
+| Caterpillar | The second and third robots replay the command in sequence. With a one-second delay, they start one and two seconds after the leader. |
 
-## Host a room
+The followers copy commands, so their paths depend on where they start. The map estimates each robot’s position and heading from its motion. Those estimates can drift.
 
-Only the host needs to install the project. Everyone else joins in a browser.
+### Firmware
 
-### 1. Get the project
+- [Caterpillar](ArduinoCode/Stanchion_Caterpillar/) includes both modes, the browser controls and the position map. Start here to switch between formations.
+- [Follow Sync Map](ArduinoCode/Stanchion_Follow_Sync_Map/) is the earlier synchronized version with position estimates.
+- [Individual stanchion diagnostics](ArduinoCode/Individual_Stanchion/) covers step timing on a single base.
 
-Install **Node.js 20 or newer** and Git. Clone the repository and install its dependencies:
+The firmware guides are in Chinese. Use the same firmware version across the group and assign each robot a different `ROBOT_ID`. Robot 1 leads. Robots 2 and 3 follow.
+
+### Board files and CAD
+
+[<img src="hardware/RevD/2026-v1/top.png" width="48%" alt="Component side of the Stanchion omniwheel controller with three driver sockets">](hardware/RevD/2026-v1/top.png) [<img src="hardware/RevD/2026-v1/bottom.png" width="48%" alt="Reverse side with a gold stanchion in the exposed copper">](hardware/RevD/2026-v1/bottom.png)
+
+*Omniwheel controller, Rev D · 2026 v1 · 70 × 50 mm · two layers*
+
+| Part | Files |
+| --- | --- |
+| Controller | [Schematic](hardware/RevD/2026-v1/Fusion/Stanchion-RevD.sch) · [Board layout](hardware/RevD/2026-v1/Fusion/Stanchion-RevD.brd) |
+| Fabrication | [Ordering guide and checks](hardware/RevD/2026-v1/) · [Bare-board ZIP](hardware/RevD/2026-v1/Stanchion-2026-v1-JLCPCB.zip) |
+| Mechanical base | [Editable STEP model](stanchion_base.stp) · [STL preview](stanchion_base.stl) |
+
+**Before flashing Rev D**, check the pin map. This board uses D5 for motor 1 direction and D0/A0 for motor voltage sensing through R2 and R3. Older sketches that drive direction on D0 are incompatible. Follow the [firmware checks](ArduinoCode/Stanchion_Caterpillar/README.md) with the wheels raised before floor testing.
+
+## Browser room
+
+Up to four players share a 3D room over a local network. Try opening two tabs on one computer and choosing a different stanchion in each. A rope appears between them. Move apart until it pulls taut, then try moving together.
+
+### Host a room
+
+The host needs Git and Node.js 20 or newer. Run these commands on the host computer.
 
 ```sh
 git clone https://github.com/owochel/stanchion.git
 cd stanchion
 npm ci
-```
-
-If the repository is private, your GitHub account needs access to clone it. Alternatively, download and extract the repository ZIP from GitHub, then open a terminal in the extracted folder.
-
-### 2. Start the server
-
-```sh
 npm start
 ```
 
-The terminal prints two types of addresses:
+1. Open [localhost:3000](http://localhost:3000) on the host. Keep the terminal open and the computer awake.
+2. Select **Invite your people** and share the Wi-Fi address with players on the same network. You can also copy it from the terminal.
+3. If several addresses appear, choose the host’s shared Wi-Fi or Ethernet address. Other devices need the full address including the port. On a phone, `localhost` points to the phone itself.
 
-```text
-Local: http://localhost:3000
-Wi-Fi: http://192.168.1.42:3000
-```
+Use a trusted network. Anyone who can reach the server can join an open slot. The room has no accounts or access codes.
 
-**The Wi-Fi address above is only an example. Use the actual address printed by your server.** It can change when you change networks or reconnect.
+### Join a room
 
-Open **http://localhost:3000** on the host computer. Keep the server terminal open and the computer awake while playing. If your operating system asks, allow Node.js incoming connections on your trusted local network.
+Open the host’s link in a WebGL browser on the same network. Enter a name, choose **Human** or one of the three **Stanchion** roles, then select **Enter the room**. You only need a browser.
 
-### 3. Invite the other players
+Each body belongs to one player at a time. **Leave body** releases a slot immediately. Closing a tab releases it when the server detects the disconnect.
 
-Click **Invite your people** in the game and copy the address, or share the Wi-Fi address from the terminal. All players must connect to the same Wi-Fi or reachable local network.
-
-If the server prints multiple addresses, use the one belonging to your shared Wi-Fi or Ethernet connection. The invite panel uses the first address; a VPN or virtual network adapter can cause it to choose the wrong one.
-
-## Join a room
-
-1. Connect your computer, phone, or tablet to the host's Wi-Fi.
-2. Open the **address supplied by the host** in a modern browser with WebGL support. Include `http://` and the port, such as `:3000`.
-3. Enter your name.
-4. Choose an available body: **Human**, **Stanchion 01**, **Stanchion 02**, or **Stanchion 03**.
-5. Click **Enter the room**.
-
-Joining players do **not** need Node.js, Git, a GitHub account, or repository access. Do not use `localhost` on another device: that refers to that device, not the host computer.
-
-There is one slot per body. When all four are occupied, new visitors must wait for someone to leave. Click **Leave body** to release your slot. Closing a tab also releases it once the server detects the disconnect. You can use multiple browser tabs on one computer to try multiplayer.
-
-## Controls
+### Controls
 
 | Action | Control |
 | --- | --- |
-| Move relative to the camera | WASD or arrow keys |
+| Move relative to the camera | WASD, arrow keys or on-screen arrows |
 | Run | Hold Shift while moving |
-| Orbit the camera | Drag the scene |
-| Zoom | Scroll |
-| Move on a phone or tablet | On-screen arrows |
-| Free your player slot | Leave body |
+| Orbit or zoom | Drag to orbit, scroll to zoom |
+| Grab or release a suitcase as the human | E or **Grab suitcase** |
+| Add a visitor | **+ Spawn visitor** |
+| Release your slot | **Leave body** |
 
-## Collisions and ropes
+<details>
+<summary><strong>How the ropes, luggage and visitors interact</strong></summary>
 
-The three occupied stanchion roles form a chain of burgundy velvet ropes. Ropes appear when at least two stanchions are present and follow them as they move.
+- **Ropes** connect occupied posts in a chain. Each span stretches up to six metres between post centres. A taut rope limits how far the posts can move apart. Players can push against the ropes.
+- **Luggage** starts in the four corners, two suitcases per corner. Push a suitcase with a body, sweep it with a rope or take its handle as the human. Disconnecting releases the handle.
+- **Visitors** queue at reception, check in for three seconds and leave. Up to eight can be present without taking player slots. They wait when the path is blocked.
+- **Reception** has two staff members, Alex and Sam. They greet nearby players. The desk, staff and corner posts block movement.
 
-The human and stanchion bases have circular colliders. Ropes act as solid barriers, and players and ropes push one another on contact. The room's four corner posts also block movement; the floor bounds keep players inside. Each rope has a maximum span of **6 metres between stanchion centres**. At full stretch it becomes taut and holds the connected stanchions together, so they must move together to travel farther. The two spans are constrained independently.
+</details>
 
-The server computes movement and collisions for everyone at 30 updates per second, with smaller collision steps to prevent tunneling. Browsers smooth the received positions.
+<details>
+<summary><strong>Restart, update or change the port</strong></summary>
 
-## Suitcases
+Press Ctrl+C to stop the server. Run `npm start` from the project directory to restart. The room lives in memory, so everyone will need to rejoin and choose a body.
 
-Eight wheeled suitcases start in the corners, two per corner. Walk into one as the human or any stanchion to push it. Suitcases collide with players, velvet ropes, one another, the desk, staff, and room posts. Moving the stanchions sweeps their ropes into the luggage and pushes it. The human can approach a suitcase and press **E** (or tap **Grab suitcase**) to take its handle. Move to drag it; press **E** again to release. Leaving or disconnecting releases the handle. Positions are shared by the server and reset when it restarts.
+To update a Git checkout, stop the server, run `git pull` and `npm ci`, then start it again. Refresh each browser.
 
-## NPC visitors
-
-Click **+ Spawn visitor** to add a shared NPC at the entrance. Visitors walk to the reception desk, queue in arrival order, check in for three seconds, then walk out and disappear. Extra visitors wait in a line near reception. Labels show each visitor’s current task. Visitors navigate around players, ropes, luggage, and furniture and have solid colliders. A completely blocked route makes them wait until a path opens. Up to eight can be active at once; they do not take player slots.
-
-## Reception
-
-A timber reception counter sits at the back of the room with two non-player staff members, Alex and Sam. They idle behind their workstations, look toward nearby players, and wave in greeting. They do not occupy any of the four player slots. The desk and staff block player movement; the staff stay at their posts.
-
-## Stop, restart, and update
-
-- **Stop:** press `Ctrl+C` in the server terminal.
-- **Restart:** run `npm start` again. Players reconnect and choose their roles again.
-- **Update:** stop the server, run `git pull` and `npm ci`, then run `npm start`. Players should refresh their browsers to load updated visuals.
-
-Restarting the server resets the room. Player names and positions are stored only in memory.
-
-### Use a different port
-
-macOS / Linux:
-
-```sh
-PORT=3001 npm start
-```
-
-Windows PowerShell:
+To use port 3001 on macOS or Linux, run `PORT=3001 npm start`. In Windows PowerShell, run the following commands.
 
 ```powershell
 $env:PORT=3001
 npm start
 ```
 
-Share the address with the matching port, such as `http://192.168.1.42:3001`.
+Share the new address with its matching port.
 
-## Troubleshooting
+</details>
 
-| Problem | What to check |
+<details>
+<summary><strong>Troubleshooting and hosting</strong></summary>
+
+| Symptom | What to check |
 | --- | --- |
-| Other devices cannot open the room | Confirm the same local network, correct host address and port, and that the server is running. |
-| The host can play but nobody else can connect | Allow Node.js or the chosen port through the host's firewall on your trusted network. Guest, school, or hotel Wi-Fi may block connections between devices. |
-| Invite link points to the wrong network | Use the Wi-Fi or Ethernet address printed in the terminal instead of a VPN or virtual adapter address. |
-| `EADDRINUSE` on startup | Another process is using the port. Stop the previous server or choose another port. |
-| A body is unavailable | Someone is using it. Ask them to leave, close their tab, or wait for disconnect detection. |
-| Old visuals after an update | Refresh the page; if necessary, perform a hard refresh. |
-| The browser says it needs WebGL | Use a browser/device with WebGL support and hardware acceleration enabled. |
-| Copy address does not work | Select the address in the invite panel and copy it manually. Some browsers restrict clipboard access over local HTTP. |
+| Only the host can connect | Check the address, port and shared network. A VPN can change the suggested address. Guest Wi-Fi may isolate devices. Check local firewall permissions for Node.js. |
+| Copy address fails | Select and copy the address manually. Some browsers restrict clipboard access over HTTP. |
+| `EADDRINUSE` | Stop the previous server or choose another port. |
+| All roles are taken | Wait for a slot or ask someone to select **Leave body**. |
+| The scene looks outdated or fails to load | Refresh after updating. Check WebGL support and hardware acceleration. |
 
-## Hosting on the internet
+The project runs a single Node.js process on `0.0.0.0` using the `PORT` environment variable or port 3000. Static hosting alone cannot run the room. Internet hosting would require a persistent server for HTTP and WebSockets, encrypted connections and access controls. This repository only configures local play.
 
-**Creating this GitHub repository does not host the game. GitHub Pages cannot run this Node.js/WebSocket server.** The instructions above host it on your own computer for your local network.
-
-For players on different networks, deployment would need a continuously running Node.js service that supports WebSockets, serves this project with `npm start`, and routes HTTPS and WebSocket connections to the same server. Use one server instance because room state lives in memory. This project reads the `PORT` environment variable and binds to `0.0.0.0`.
-
-Public deployment is not configured here. There are no passwords, private room codes, or access controls; anyone who can reach the running server can occupy an open slot. Add those features before using it as a private internet game.
+</details>
 
 ## Development
 
-```sh
-npm test
-```
+Run `npm test` after `npm ci`. The multiplayer test uses port 3107. The server computes movement and collisions 30 times per second, and each browser smooths the positions it receives.
 
-Tests cover movement speed and bounds, player/rope/post collisions, four-player joining, duplicate role rejection, synchronized movement, slot release, and served resources. The integration test temporarily uses port **3107**; leave that port free when testing.
-
-| File | Purpose |
+| System | Source |
 | --- | --- |
-| `server.js` | HTTP assets, WebSocket connections, role slots, and simulation loop |
-| `game.js` | Shared-world movement and server-side collision rules |
-| `public/app.js` | Three.js room, avatars, ropes, input, and networking |
-| `public/index.html` | Lobby and game interface |
-| `public/style.css` | Interface styling and responsive layouts |
-| `test/` | Movement, collision, and multiplayer tests |
-
-Three.js and WebSocket dependencies are served locally after installation. Optional Google Fonts fall back to system fonts offline.
+| HTTP, WebSockets and room state | [server.js](server.js) |
+| Movement, collisions and rope constraints | [game.js](game.js) · [room layout](public/room-layout.js) |
+| Visitor navigation and queues | [visitors.js](visitors.js) |
+| Three.js scene, controls and networking | [app.js](public/app.js) · [luggage](public/luggage.js) · [reception](public/reception.js) |
+| Lobby and interface | [index.html](public/index.html) · [style.css](public/style.css) |
+| Tests | [Physics](test/game.test.js) · [Multiplayer](test/multiplayer.test.js) · [Visitors](test/visitors.test.js) |
